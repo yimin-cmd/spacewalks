@@ -1,42 +1,72 @@
-# Import the plotting library for creating the EVA graph.
 import matplotlib.pyplot as plt
-# Import pandas for reading, cleaning, transforming, and exporting the EVA data.
 import pandas as pd
 
-# Data source: https://data.nasa.gov/resource/eva.json (with modifications)
-# Open the source JSON file using ASCII encoding.
+####resuable functions
+def read_json_to_dataframe(input_file):
+    """Read EVA JSON data into a cleaned pandas DataFrame.
+
+    Args:
+        input_file: A file object or path containing the EVA JSON data.
+
+    Returns:
+        A pandas DataFrame with numeric EVA values and no missing duration or date values.
+    """
+    print(f'Reading JSON file {input_file}')
+    # Read the data from a JSON file into a Pandas dataframe
+    eva_df = pd.read_json(input_file, convert_dates=['date'], encoding='ascii')
+    eva_df['eva'] = eva_df['eva'].astype(float)
+    # Clean the data by removing any rows where duration is missing
+    eva_df.dropna(axis=0, subset=['duration', 'date'], inplace=True)
+    return eva_df
+
+
+def write_dataframe_to_csv(df, output_file):
+    """Write an EVA DataFrame to a CSV file.
+
+    Args:
+        df: The pandas DataFrame to export.
+        output_file: A file object or path for the output CSV.
+    """
+    print(f'Saving to CSV file {output_file}')
+    # Save dataframe to CSV file for later analysis
+    df.to_csv(output_file, index=False, encoding='utf-8')
+
+
+def plot_cumulative_time_in_space(df, graph_file):
+    """Plot and save the cumulative EVA duration over time.
+
+    Args:
+        df: The pandas DataFrame containing EVA dates and durations.
+        graph_file: The file path where the graph image will be saved.
+    """
+    print(f'Plotting cumulative spacewalk duration and saving to {graph_file}')
+    df['duration_hours'] = df['duration'].str.split(":").apply(lambda x: int(x[0]) + int(x[1])/60)
+    df['cumulative_time'] = df['duration_hours'].cumsum()
+    plt.plot(df['date'], df['cumulative_time'], 'ko-')
+    plt.xlabel('Year')
+    plt.ylabel('Total time spent in space to date (hours)')
+    plt.tight_layout()
+    plt.savefig(graph_file)
+    plt.show()
+
+# Main code
+
+print("--START--")
+
 input_file = open('./eva-data.json', 'r', encoding='ascii')
-# Open the destination CSV file using UTF-8 encoding.
-output_file = open('./eva-data.csv', 'w', encoding='utf-8') #using csv as standard format for data analysis
-# Set the file path where the generated graph will be saved.
+output_file = open('./eva-data.csv', 'w', encoding='utf-8')
 graph_file = './cumulative_eva_graph.png'
 
-# Load the JSON data into a pandas DataFrame and convert the date column to date values.
-eva_df = pd.read_json(input_file, convert_dates=['date'], encoding='ascii')
-# Convert EVA identifiers from their current type to floating-point numbers.
-eva_df['eva'] = eva_df['eva'].astype(float)
-# Remove rows that do not have a duration or date value.
-eva_df.dropna(axis=0, subset=['duration', 'date'], inplace=True)
+# Read the data from JSON file
+eva_data = read_json_to_dataframe(input_file)
 
-# Export the cleaned DataFrame to the CSV file without the DataFrame index.
-eva_df.to_csv(output_file, index=False, encoding='utf-8')
+# Convert and export data to CSV file
+write_dataframe_to_csv(eva_data, output_file)
 
-# Sort the EVA records chronologically from the earliest date to the latest.
-eva_df.sort_values('date', inplace=True)
+# Sort dataframe by date ready to be plotted (date values are on x-axis)
+eva_data.sort_values('date', inplace=True)
 
-# Convert each duration from HH:MM format into decimal hours.
-eva_df['duration_hours'] = eva_df['duration'].str.split(":").apply(lambda x: int(x[0]) + int(x[1])/60)
-# Calculate the running total of EVA hours for each record.
-eva_df['cumulative_time'] = eva_df['duration_hours'].cumsum()
-# Plot cumulative EVA time against date using black circle markers and lines.
-plt.plot(eva_df['date'], eva_df['cumulative_time'], 'ko-')
-# Label the horizontal axis as the year.
-plt.xlabel('Year')
-# Label the vertical axis with the cumulative time spent in space.
-plt.ylabel('Total time spent in space to date (hours)')
-# Adjust the graph layout so labels and elements fit cleanly.
-plt.tight_layout()
-# Save the completed graph to the configured PNG file.
-plt.savefig(graph_file)
-# Display the graph in a plot window.
-plt.show()
+# Plot cumulative time spent in space over years
+plot_cumulative_time_in_space(eva_data, graph_file)
+
+print("--END--")
